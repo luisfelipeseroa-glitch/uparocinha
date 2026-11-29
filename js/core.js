@@ -402,6 +402,11 @@
     const ab = document.getElementById('sidebar').classList.toggle('expanded');
     document.getElementById('main').classList.toggle('sidebar-open', ab);
   };
+  document.addEventListener('click', e => {
+    const sb = document.getElementById('sidebar');
+    if (!sb || !sb.classList.contains('expanded') || !matchMedia('(max-width:600px)').matches) return;
+    if (e.target.closest('.nav-item') || !e.target.closest('.sidebar')) window.toggleSidebar();
+  });
 
   /* ---------------- ociosidade ---------------- */
   function iniciarOciosidade() {
