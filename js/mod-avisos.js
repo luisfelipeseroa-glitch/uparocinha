@@ -16,7 +16,32 @@
     return U.db(q);
   }
 
+  /* botão de atalho: o gestor escolhe, ou vale o assunto do aviso */
+  const ASSUNTOS = [
+    ['escalas', /\b(ferias|minha escala|escalas? rh)\b|rh\/dp/],
+    ['rh', /\b(ponto|atestados?|trocas?|banco de horas|faltas?|rh)\b/],
+    ['escala', /\b(escalas?|plantao|plantoes)\b/],
+    ['treinamento', /\b(treinamentos?|cursos?|capacitacao)\b/],
+    ['manutencao', /\bmanutencao\b/],
+    ['pop', /\bpops?\b/],
+  ];
+  const ROTULOS = { rh: 'Acessar RH e verificar', escala: 'Ver Escala de Plantão', escalas: 'Ver Escalas (RH/DP)' };
+  const limpo = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  function destino(a) {
+    if (a.atalho === 'nenhum') return null;
+    let id = a.atalho;
+    if (!id) {
+      const achou = ASSUNTOS.find(x => x[1].test(limpo(a.assunto)));
+      id = achou ? achou[0] : { Escala: 'escala', Treinamento: 'treinamento' }[a.tipo];
+    }
+    const m = U.modulos.find(x => x.id === id);
+    return m && m.id !== 'avisos' && U.can(m.ver, 'ver') ? { id: m.id, rotulo: ROTULOS[m.id] || 'Acessar ' + m.label } : null;
+  }
+  const botaoIr = (a, classe) => { const d = destino(a); return d ? `<button type="button" class="${classe}" data-ir="${d.id}">${esc(d.rotulo)} <i class="fas fa-chevron-right"></i></button>` : ''; };
+
   const CSS = `
+    #banner-cards-wrap .av-ir{margin-top:auto;background:#fff;color:#1D4ED8;border:0;border-radius:8px;font-family:inherit;font-size:12px;font-weight:800;padding:8px 12px;cursor:pointer;text-align:left}
+    #banner-cards-wrap .nc-date{margin-bottom:8px}
     #banner-cards-wrap.av-quadro{flex:0 0 56%;max-width:56%;min-width:0;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.28);border-radius:16px;padding:12px;overflow:hidden;
       -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 8px 24px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.18)}
     .av-topo{display:flex;align-items:center;gap:8px;color:#fff;font-weight:800;font-size:14px;padding-bottom:8px;margin-bottom:10px;border-bottom:1px solid rgba(255,255,255,.25)}
@@ -36,7 +61,7 @@
   function abrirAviso(a) {
     U.modal({ titulo: a.tipo || 'Aviso', largura: 460,
       corpo: `<p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(a.assunto)}</p><div class="ajuda" style="margin-top:10px">${U.fmtDH(a.data_hora)}${a.criado_por_nome ? ' · ' + esc(a.criado_por_nome) : ''}</div>`,
-      botoes: [{ rotulo: 'Fechar', classe: 'btn-primary' }] });
+      botoes: destino(a) ? [{ rotulo: 'Fechar' }, { rotulo: destino(a).rotulo, classe: 'btn-primary', acao: () => { U.go(destino(a).id); } }] : [{ rotulo: 'Fechar', classe: 'btn-primary' }] });
   }
 
   async function carrossel() {
@@ -52,9 +77,13 @@
       `<div class="av-topo"><i class="fas fa-bell"></i> Avisos Gerais${av.length ? ` <span class="av-num">${av.length}</span>` : ''}<button type="button" class="av-ver">${pode ? 'Publicar / editar' : 'Ver todos'}</button></div>` +
       (falhou ? '<div class="av-vazio">Não foi possível carregar os avisos. Atualize a página.</div>'
         : !av.length ? '<div class="av-vazio">Nenhum aviso no momento.</div>'
-          : `<div class="av-janela"><div class="carousel-track" id="banner-cards">${av.map((a, i) => `<button type="button" data-av="${i}" class="notice-card${/urg|import/i.test(a.tipo) ? ' special' : ''}"><div class="nc-tag">${esc(a.tipo)}</div><div class="nc-title">${esc(a.assunto)}</div><div class="nc-date">${U.fmtDH(a.data_hora)}</div></button>`).join('')}</div></div><div class="carousel-dots" id="carousel-dots"></div>`);
+          : `<div class="av-janela"><div class="carousel-track" id="banner-cards">${av.map((a, i) => `<div role="button" tabindex="0" data-av="${i}" class="notice-card${/urg|import/i.test(a.tipo) ? ' special' : ''}"><div class="nc-tag">${esc(a.tipo)}</div><div class="nc-title">${esc(a.assunto)}</div><div class="nc-date">${U.fmtDH(a.data_hora)}</div>${botaoIr(a, 'av-ir')}</div>`).join('')}</div></div><div class="carousel-dots" id="carousel-dots"></div>`);
     quadro.querySelector('.av-ver').onclick = () => U.go('avisos');
-    quadro.querySelectorAll('[data-av]').forEach(b => b.onclick = () => abrirAviso(av[Number(b.dataset.av)]));
+    quadro.querySelectorAll('[data-av]').forEach(b => {
+      const abrir = e => { const ir = e.target.closest('[data-ir]'); if (ir) U.go(ir.dataset.ir); else abrirAviso(av[Number(b.dataset.av)]); };
+      b.onclick = abrir;
+      b.onkeydown = e => { if (e.target === b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); abrir(e); } };
+    });
     const track = quadro.querySelector('#banner-cards'), dots = quadro.querySelector('#carousel-dots');
     if (!track) return;
     const cartoes = track.children;
@@ -85,15 +114,23 @@
           (pode('criar') ? '<div class="barra"><button class="btn btn-primary" id="av-novo"><i class="fas fa-plus"></i> Novo aviso</button></div>' : '') +
           U.tabela([
             { t: 'Tipo', f: a => `<span class="tag ${/urg/i.test(a.tipo) ? 'vermelho' : /import/i.test(a.tipo) ? 'amarelo' : 'azul'}">${esc(a.tipo)}</span>` },
-            { t: 'Aviso', f: a => esc(a.assunto) },
+            { t: 'Aviso', f: a => esc(a.assunto) + (destino(a) ? `<div style="margin-top:6px">${botaoIr(a, 'btn btn-ghost btn-sm')}</div>` : '') },
             { t: 'Publicado', f: a => `${U.fmtDH(a.data_hora)}<div class="ajuda">${esc(a.criado_por_nome || '')}</div>` },
             { t: 'Situação', f: a => `<span class="tag ${a.status === 'ATIVO' ? 'verde' : ''}">${a.status === 'ATIVO' ? 'Ativo' : 'Inativo'}</span>` },
             ...(pode('editar') || pode('excluir') ? [{ t: '', f: a => `${pode('editar') ? `<button class="btn btn-ghost btn-icone" data-ed="${a.id}" title="Editar"><i class="fas fa-pen"></i></button> ` : ''}${pode('excluir') ? `<button class="btn btn-ghost btn-icone" data-ex="${a.id}" title="Excluir"><i class="fas fa-trash"></i></button>` : ''}` }] : []),
           ], av, 'Nenhum aviso publicado.');
+        el.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => U.go(b.dataset.ir));
         const novo = el.querySelector('#av-novo');
+        const campoAtalho = atual => {
+          const opcoes = [['', 'Automático (pelo assunto)'], ['nenhum', 'Sem botão'], ...U.visiveis().filter(m => m.id !== 'avisos').map(m => [m.id, m.label])];
+          if (atual && !opcoes.some(o => o[0] === atual)) opcoes.push([atual, atual]);
+          return { n: 'atalho', rotulo: 'Botão de atalho', tipo: 'select', semVazio: true, opcoes, ajuda: 'Automático: ponto, atestado, troca, banco de horas e falta levam ao RH; férias, a Escalas (RH/DP); escala e plantão, à Escala de Plantão.' };
+        };
         const abrir = (reg) => U.formulario({
-          titulo: reg ? 'Editar aviso' : 'Novo aviso', campos: CAMPOS, valores: reg || { tipo: 'Info', status: 'ATIVO' }, colunas: 1,
+          titulo: reg ? 'Editar aviso' : 'Novo aviso', campos: [...CAMPOS.slice(0, 2), campoAtalho(reg && reg.atalho), ...CAMPOS.slice(2)], valores: reg || { tipo: 'Info', status: 'ATIVO' }, colunas: 1,
           aoSalvar: async v => {
+            /* vazio = automático: só envia o campo se for preciso apagar uma escolha anterior */
+            if (!v.atalho) { if (reg && 'atalho' in reg) v.atalho = null; else delete v.atalho; }
             if (reg) await U.db(window.sb.from('avisos').update(v).eq('id', reg.id));
             else await U.db(window.sb.from('avisos').insert(v));
             U.toast('Aviso salvo.'); await desenhar(); carrossel();

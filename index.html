@@ -88,11 +88,11 @@
   .main.sidebar-open { margin-left:var(--sidebar-expanded); }
 
   /* BANNER */
-  .banner { background:linear-gradient(120deg,var(--blue-dark) 0%,var(--blue-main) 60%,var(--blue-light) 100%); padding:18px 22px; display:flex; gap:14px; align-items:flex-start; min-height:110px; }
-  .banner-left { flex:1; }
-  .banner-greeting { font-size:11px; font-weight:600; color:rgba(255,255,255,.7); margin-bottom:3px; text-transform:uppercase; letter-spacing:.5px; }
-  .banner-name { font-size:22px; font-weight:800; color:#fff; margin-bottom:3px; }
-  .banner-sub { font-size:12px; color:rgba(255,255,255,.75); }
+  .banner { background:linear-gradient(120deg,var(--blue-dark) 0%,var(--blue-main) 60%,var(--blue-light) 100%); padding:22px; display:flex; gap:14px; align-items:center; min-height:150px; }
+  .banner-left { flex:1; min-width:0; }
+  .banner-greeting { font-size:14px; font-weight:600; color:rgba(255,255,255,.8); margin-bottom:6px; text-transform:uppercase; letter-spacing:.5px; }
+  .banner-name { font-size:clamp(24px,2.8vw,36px); line-height:1.2; font-weight:800; color:#fff; margin-bottom:6px; }
+  .banner-sub { font-size:16px; color:rgba(255,255,255,.88); }
   /* CAROUSEL */
   .banner-cards { flex-shrink:0; max-width:54%; position:relative; overflow:hidden; }
   .carousel-track { display:flex; gap:10px; transition:transform .45s cubic-bezier(.4,0,.2,1); will-change:transform; }
@@ -375,7 +375,7 @@
   .chat-aviso-leitura{padding:10px 12px;font-size:12px;color:#92400E;background:#FFFBEB;border-top:1px solid #FDE68A;flex-shrink:0;text-align:center;}
 
   @media(max-width:900px) { .content-grid{grid-template-columns:1fr} .right-panel{border-left:none;border-top:1px solid var(--gray-200)} .banner-cards{max-width:100%} }
-  @media(max-width:600px) { .topbar-title{font-size:12px} .user-name-top{display:none} .badge-cargo{display:none} .banner-name{font-size:18px} .banner{flex-direction:column} .modules-grid{grid-template-columns:repeat(3,1fr)} }
+  @media(max-width:600px) { .topbar-title{font-size:12px} .user-name-top{display:none} .badge-cargo{display:none} .banner-name{font-size:25px} .banner-greeting{font-size:12px} .banner-sub{font-size:14px} .banner{flex-direction:column;align-items:stretch;padding:18px 16px} .modules-grid{grid-template-columns:repeat(3,1fr)} }
 
 </style>
 </head>
