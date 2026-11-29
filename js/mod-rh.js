@@ -197,15 +197,17 @@
         }
       });
     },
-    render(el) {
+    async render(el) {
       let ctl;
-      const abas = [
-        { id: 'nova', rotulo: 'Nova solicitação', render: c => nova(c, () => ctl.abrir('min')) },
-        { id: 'min', rotulo: 'Minhas solicitações', render: minhas },
-        { id: 'ass', rotulo: 'Para eu assinar', render: paraAssinar },
-      ];
+      const pede = U.can('rh', 'criar');
+      /* quem não faz pedidos só vê "Para eu assinar" se houver uma troca esperando a assinatura dele */
+      const assina = pede || (await U.db(window.sb.from('rh_solicitacoes').select('id').eq('status', 'aguardando_colega').eq('segundo_matricula', U.ctx.matricula))).length > 0;
+      const abas = [];
+      if (pede) abas.push({ id: 'nova', rotulo: 'Nova solicitação', render: c => nova(c, () => ctl.abrir('min')) }, { id: 'min', rotulo: 'Minhas solicitações', render: minhas });
+      if (assina) abas.push({ id: 'ass', rotulo: 'Para eu assinar', render: paraAssinar });
       if (U.can('rh', 'editar')) abas.push({ id: 'aut', rotulo: 'Autorizações (gestores)', render: autorizar });
-      ctl = U.abas(el, abas);
+      if (!abas.length) { el.innerHTML = '<div class="vazio">Nada disponível para o seu acesso no momento.</div>'; return; }
+      ctl = U.abas(el, abas, !pede && U.can('rh', 'editar') ? 'aut' : undefined);
     },
   });
 })();
