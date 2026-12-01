@@ -12,9 +12,12 @@
     st.textContent = '.gius-embed .topbar,.gius-embed .sidebar,.gius-embed .mv-header,.gius-embed #chat-fab,.gius-embed #chat-window,.gius-embed .banner{display:none!important}' +
       '.gius-embed .main{margin:0!important;min-height:0!important}';
     document.head.appendChild(st);
-    if (!/^#\/escalas/.test(location.hash)) location.hash = '#/escalas';
+    // a tela embutida pode ser Escalas (padrão) ou Armários
+    const tela = /^#\/armarios/.test(location.hash) ? 'armarios' : 'escalas';
+    const dela = () => location.hash.indexOf('#/' + tela) === 0;
+    if (!dela()) location.hash = '#/' + tela;
     let voltas = 0;
-    window.addEventListener('hashchange', () => { if (!/^#\/escalas/.test(location.hash) && voltas++ < 3) location.hash = '#/escalas'; });
+    window.addEventListener('hashchange', () => { if (!dela() && voltas++ < 3) location.hash = '#/' + tela; });
   }
   const U = window.UPA, esc = U.esc;
   const SETORES = [['enfermagem', 'Enfermagem'], ['farmacia', 'Farmácia'], ['medico', 'Médicos'], ['radiologia', 'Radiologia'], ['seso', 'Serviço Social'],

@@ -333,6 +333,8 @@
     if (r.error || !r.data) return null;
     const c = r.data;
     c.permissoes = new Set(c.permissoes || []);
+    // Armários: quem enxerga é definido no banco (arm_acessos / liberação geral)
+    try { const a = await window.sb.rpc('arm_meu_acesso'); if (a.data && a.data.acesso) c.permissoes.add('armarios:ver'); } catch (e) { /* módulo ainda não instalado */ }
     return c;
   }
 
