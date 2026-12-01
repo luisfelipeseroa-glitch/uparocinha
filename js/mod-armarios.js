@@ -90,6 +90,54 @@
     await rpc(nome, p); U.toast('Registrado.'); await atualizar();
   }
 
+  /* ---------- leitor de QR dentro do app (a sessão já está logada) ---------- */
+  function tratarLeitura(texto) {
+    const m = String(texto || '').match(/#\/armarios\/(.+)$/);
+    const resto = m ? m[1] : /^\d{1,3}$/.test(String(texto).trim()) ? String(texto).trim() : '';
+    if (!resto) { U.toast('Este QR code não é de um armário do GIUS.', 'erro'); return false; }
+    location.hash = '#/armarios/' + resto;
+    return true;
+  }
+  function lerQR() {
+    let fluxo = null, vivo = true;
+    const parar = () => { vivo = false; if (fluxo) fluxo.getTracks().forEach(t => t.stop()); fluxo = null; };
+    const m = U.modal({ titulo: 'Ler QR code do armário', largura: 420, corpo: '<video id="arm-video" playsinline muted style="width:100%;border-radius:8px;background:#000;min-height:220px"></video><p id="arm-leitor-msg" style="margin-top:8px;font-size:12px">Abrindo a câmera...</p>', botoes: [{ rotulo: 'Cancelar' }] });
+    const video = m.el.querySelector('video'), msg = m.el.querySelector('#arm-leitor-msg');
+    (async () => {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('sem câmera');
+        fluxo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+        if (!vivo || !m.el.isConnected) { parar(); return; }
+        video.srcObject = fluxo; await video.play();
+        msg.textContent = 'Aponte para o QR code do armário.';
+        const nativo = 'BarcodeDetector' in window ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null;
+        const tela = document.createElement('canvas'), g = tela.getContext('2d', { willReadFrequently: true });
+        let ultimo = 0;
+        const volta = async t => {
+          if (!vivo) return;
+          if (!m.el.isConnected) { parar(); return; }
+          if (t - ultimo > 150 && video.videoWidth) {
+            ultimo = t; let achou = '';
+            try {
+              if (nativo) { const r = await nativo.detect(video); if (r.length) achou = r[0].rawValue; }
+              else if (window.jsQR) {
+                const f = Math.min(1, 640 / video.videoWidth); tela.width = Math.round(video.videoWidth * f); tela.height = Math.round(video.videoHeight * f);
+                g.drawImage(video, 0, 0, tela.width, tela.height);
+                const q = window.jsQR(g.getImageData(0, 0, tela.width, tela.height).data, tela.width, tela.height); if (q) achou = q.data;
+              }
+            } catch (e) { /* tenta no próximo quadro */ }
+            if (achou) { parar(); m.fechar(); tratarLeitura(achou); return; }
+          }
+          requestAnimationFrame(volta);
+        };
+        requestAnimationFrame(volta);
+      } catch (e) {
+        parar();
+        msg.innerHTML = 'Não foi possível usar a câmera. Permita o acesso à câmera nas configurações do navegador, ou digite o número do armário.';
+      }
+    })();
+  }
+
   /* ---------- aviso na tela inicial ---------- */
   function pendenciasGestor() {
     return E.orientacoes.filter(o => o.status === 'pendente').length +
@@ -97,6 +145,8 @@
   }
   function banner() {
     const home = document.getElementById('home-view'); if (!home || !E) return;
+    let lb = document.getElementById('arm-ler-home');
+    if (!lb) { lb = document.createElement('button'); lb.id = 'arm-ler-home'; lb.type = 'button'; lb.className = 'btn btn-primary'; lb.style.cssText = 'margin:10px;width:calc(100% - 20px);padding:14px;font-size:15px'; lb.innerHTML = '<i class="fas fa-qrcode" style="margin-right:8px"></i>Ler QR code do armário'; lb.onclick = lerQR; home.prepend(lb); }
     let b = document.getElementById('arm-banner');
     const linhas = [];
     const m = E.minha;
@@ -154,7 +204,7 @@
         ${atrasado ? `<br>A partir de ${quando(mais(m.prazo, E.config.abrir_apos_h))} o cadeado pode ser cortado e os bens guardados.` : ''}`,
         bt('liberar', m.armario, 'Liberar armário', 'btn-primary') + (!atrasado && !m.ext_status ? bt('estender', m.armario, 'Pedir mais tempo') : ''), atrasado ? 'alerta' : ''));
     } else {
-      partes.push(cartao(`<h4>Usar um armário</h4>Aponte a câmera do celular para o QR code do armário, ou digite o número:
+      partes.push(cartao(`<h4>Usar um armário</h4><button type="button" class="btn btn-primary" data-a="ler" data-id="" style="width:100%;padding:14px;font-size:15px"><i class="fas fa-qrcode" style="margin-right:8px"></i>Ler QR code do armário</button><p style="margin-top:10px">Ou digite o número:</p>
         <div class="arm-num" style="margin-top:8px"><input type="number" inputmode="numeric" id="arm-numero" min="1" max="${E.config.total}" placeholder="Número do armário"><button type="button" class="btn btn-primary" data-a="numero" data-id="">Continuar</button></div>
         <small>Se usar agora, o prazo será ${quando(E.prazo_previsto)}.</small>`));
     }
@@ -393,6 +443,7 @@
   const ACOES = {
     aba: id => { aba = id; desenhar(); },
     recarregar: () => atualizar(),
+    ler: () => lerQR(),
     numero: () => abrirArmario(+host.querySelector('#arm-numero').value),
     liberar: () => liberar(),
     estender: () => estender(),
