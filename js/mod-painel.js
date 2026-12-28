@@ -3,7 +3,7 @@
   'use strict';
   const U = window.UPA, esc = U.esc;
   const GRUPOS = { gestor: 'Gestão', adm: 'Administrativo', assistencial: 'Assistencial', apoio: 'Apoio', terceiro: 'Terceiros', sem_acesso: 'Sem acesso' };
-  const ACOES = { insert: 'incluiu', update: 'alterou', delete: 'excluiu', login: 'entrou no sistema', senha_trocada: 'trocou a senha', senha_redefinida: 'redefiniu a senha de um colega' };
+  const ACOES = { insert: 'incluiu', update: 'alterou', delete: 'excluiu', login: 'entrou no sistema', senha_trocada: 'trocou a senha', senha_redefinida: 'redefiniu a senha de um colega', colaborador_cadastrado: 'cadastrou um colaborador' };
   const TABELAS = { avisos: 'Avisos', estoque_itens: 'Estoque', documentos: 'Documentos', escala_plantao: 'Escala', eventos_adversos: 'Evento Adverso', passagem_cards: 'Passagem de Plantão', dieta_pedidos: 'Dieta', indicadores_mensais: 'Relatório Gerencial', rh_solicitacoes: 'RH', treinamentos: 'Treinamento', safety_huddles: 'Safety Huddle', manutencao_chamados: 'Manutenção', ouvidorias: 'Ouvidorias', pops: 'POPs' };
 
   async function adesao(el) {
@@ -66,11 +66,37 @@
     };
   }
 
+  /* Novo colaborador: só o Gestor Administrativo (painel:editar). Cria o login com matrícula e senha = primeiro + último nome. */
+  async function novoColab(el) {
+    let funcoes = [];
+    try { funcoes = await U.db(window.sb.rpc('listar_funcoes')); } catch (e) { /* mostra aviso abaixo */ }
+    const inp = 'width:100%;padding:11px;border:1.5px solid var(--gray-200);border-radius:6px;font-size:16px';
+    el.innerHTML = `<div class="cx" style="max-width:520px">
+        <h3 style="margin-bottom:6px">Cadastrar novo colaborador</h3>
+        <p class="ajuda" style="margin-bottom:10px">Para quem não está na lista. O login é a matrícula e a senha é o primeiro e o último nome, em minúsculo e sem acento (ex.: Maria Souza Lima → <b>marialima</b>). Depois de cadastrar, inclua a pessoa também nas Escalas, se ela entrar na escala.</p>
+        ${funcoes.length ? '' : '<p class="ajuda" style="color:#B91C1C">Não consegui carregar as funções. Confirme se o SQL 11 foi rodado no Supabase.</p>'}
+        <label class="fl">Matrícula</label><input type="text" id="nc-mat" inputmode="numeric" autocomplete="off" placeholder="Ex.: 10344" style="${inp}">
+        <label class="fl" style="margin-top:8px">Nome completo</label><input type="text" id="nc-nome" autocomplete="off" maxlength="120" style="${inp}">
+        <label class="fl" style="margin-top:8px">Função</label><select id="nc-func" style="${inp}"><option value="">Escolha…</option>${funcoes.map(f => `<option>${esc(f)}</option>`).join('')}</select>
+        <div class="barra" style="margin-top:12px"><button class="btn btn-primary" id="nc-ok"><i class="fas fa-user-plus"></i> Cadastrar</button></div></div>`;
+    el.querySelector('#nc-ok').onclick = async () => {
+      const mat = el.querySelector('#nc-mat').value.trim(), nome = el.querySelector('#nc-nome').value.trim(), func = el.querySelector('#nc-func').value;
+      if (!mat || !nome || !func) { U.toast('Preencha matrícula, nome e função.', 'erro'); return; }
+      try {
+        const r = await U.db(window.sb.rpc('cadastrar_colaborador', { p_matricula: mat, p_nome: nome, p_funcao: func }));
+        el.querySelector('#nc-mat').value = ''; el.querySelector('#nc-nome').value = ''; el.querySelector('#nc-func').value = '';
+        U.modal({ titulo: r.reativado ? 'Colaborador reativado' : 'Colaborador cadastrado', largura: 440, corpo: `<p><b>${esc(r.nome)}</b><br><span class="ajuda">${esc(r.funcao)}</span></p>
+          <div style="margin:12px 0;padding:12px;background:#F0FDF4;border:2px dashed #15803D;border-radius:8px;text-align:center;font:700 20px 'Courier New',monospace">Usuário: ${esc(r.matricula)}<br>Senha: ${esc(r.senha)}</div>
+          <p class="ajuda">Passe estes dados só para a própria pessoa.</p>`, botoes: [{ rotulo: 'Fechar', classe: 'btn-primary' }] });
+      } catch (e) { U.erro(e); }
+    };
+  }
+
   U.registrar({
     id: 'painel', label: 'Painel do Gestor', icone: 'fa-gauge-high', cor: 'c-sistemas',
     render(el) {
       const abas = [{ id: 'adesao', rotulo: 'Adesão ao sistema', render: adesao }, { id: 'registro', rotulo: 'Registro de ações', render: registro }];
-      if (U.can('painel', 'editar')) abas.push({ id: 'senhas', rotulo: 'Redefinir senha', render: senhas });
+      if (U.can('painel', 'editar')) { abas.push({ id: 'senhas', rotulo: 'Redefinir senha', render: senhas }); abas.push({ id: 'novo', rotulo: 'Novo colaborador', render: novoColab }); }
       U.abas(el, abas);
     },
   });
