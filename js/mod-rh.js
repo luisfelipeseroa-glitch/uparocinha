@@ -185,6 +185,40 @@
     });
   }
 
+  /* Relatório do mês: trocas, extras e RPAs por colaborador (só gestores) */
+  async function relatorioMes(el) {
+    const hoje = new Date(), MES0 = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
+    let todas = [];
+    try { todas = await U.db(window.sb.from('rh_solicitacoes').select('*').in('tipo', ['troca', 'extra', 'rpa']).order('criado_em', { ascending: false }).limit(2000)); } catch (e) { U.erro(e); }
+    const estilo = 'padding:9px;border:1.5px solid var(--gray-200);border-radius:6px;font-size:15px';
+    el.innerHTML = `<div class="cx"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+        <div><label class="fl">Mês</label><input type="month" id="rl-mes" value="${MES0}" style="${estilo}"></div>
+        <div><label class="fl">Tipo</label><select id="rl-tipo" style="${estilo}"><option value="">Troca, extra e RPA</option><option value="troca">Troca</option><option value="extra">Extra</option><option value="rpa">RPA</option></select></div>
+        <div><label class="fl">Situação</label><select id="rl-st" style="${estilo}"><option value="autorizada">Só autorizadas</option><option value="">Todas</option></select></div></div></div><div id="rl-corpo"></div>`;
+    const dataRef = r => { const d = r.dados || {}; return r.tipo === 'troca' ? [d.dataOrigem, d.dataDest] : r.tipo === 'extra' ? [d.data] : [String(r.criado_em).slice(0, 10)]; };
+    const detalhe = r => { const d = r.dados || {}; return r.tipo === 'troca' ? `Dia ${U.fmtData(d.dataOrigem)} (${d.turnoOrigem}) ↔ ${U.fmtData(d.dataDest)} (${d.turnoDest}) com ${r.segundo_nome} (${r.segundo_matricula})` : r.tipo === 'extra' ? `${U.fmtData(d.data)} · ${d.turno}` : `${d.servico || ''} · ${d.periodo || ''} · R$ ${Number(d.valor || 0).toFixed(2).replace('.', ',')}`; };
+    const desenhar = () => {
+      const mes = el.querySelector('#rl-mes').value, tipo = el.querySelector('#rl-tipo').value, st = el.querySelector('#rl-st').value;
+      const l = todas.filter(r => (!tipo || r.tipo === tipo) && (!st || r.status === st) && dataRef(r).some(x => String(x || '').slice(0, 7) === mes))
+        .sort((a, b) => (a.criado_por_nome || '').localeCompare(b.criado_por_nome || '', 'pt-BR') || String(a.criado_em).localeCompare(String(b.criado_em)));
+      const por = {}; l.forEach(r => { const k = r.criado_por_nome + '|' + r.matricula; (por[k] = por[k] || { nome: r.criado_por_nome, mat: r.matricula, troca: 0, extra: 0, rpa: 0 })[r.tipo]++; });
+      const resumo = Object.values(por).sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR'));
+      const cabR = ['Colaborador', 'Matrícula', 'Trocas', 'Extras', 'RPAs'], linR = resumo.map(x => [x.nome, x.mat, x.troca, x.extra, x.rpa]);
+      const cabD = ['Colaborador', 'Matrícula', 'Tipo', 'Detalhe', 'Situação', 'Pedido em', 'Decidido por'], linD = l.map(r => [r.criado_por_nome, r.matricula, TIPOS[r.tipo], detalhe(r), ST[r.status][0], U.fmtDH(r.criado_em), r.decidido_por_nome || '']);
+      const tab = (cab, lin) => `<table class="tb"><thead><tr>${cab.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${lin.map(x => `<tr>${x.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+      const sem = !l.length, tituloMes = mes.split('-').reverse().join('/');
+      el.querySelector('#rl-corpo').innerHTML = `<div class="barra" style="margin:10px 0"><button class="btn btn-ghost" id="rl-xr">Baixar resumo (Excel)</button><button class="btn btn-ghost" id="rl-xd">Baixar detalhado (Excel)</button><button class="btn btn-primary" id="rl-pr"><i class="fas fa-print"></i> Imprimir</button></div>
+        <div class="cx"><h4>Resumo por colaborador — ${esc(tituloMes)}</h4>${sem ? '<div class="vazio">Nada neste filtro.</div>' : tab(cabR, linR)}</div>
+        <div class="cx"><h4>Detalhe</h4>${sem ? '<div class="vazio">Nada neste filtro.</div>' : tab(cabD, linD)}</div>`;
+      const q = id => el.querySelector(id), nome = `rh_${mes}`;
+      q('#rl-xr').onclick = () => { if (sem) U.toast('Nada para baixar.', 'erro'); else U.baixarCsv(nome + '_resumo.csv', cabR, linR); };
+      q('#rl-xd').onclick = () => { if (sem) U.toast('Nada para baixar.', 'erro'); else U.baixarCsv(nome + '_detalhe.csv', cabD, linD); };
+      q('#rl-pr').onclick = () => { if (sem) { U.toast('Nada para imprimir.', 'erro'); return; } U.imprimir(U.cabecalho('Trocas, extras e RPAs', 'UPA Rocinha · ' + tituloMes) + '<h3>Resumo por colaborador</h3>' + tab(cabR, linR) + '<h3 style="margin-top:14px">Detalhe</h3>' + tab(cabD, linD) + U.rodape(U.ctx.nome), 'Relatório RH do mês'); };
+    };
+    ['#rl-mes', '#rl-tipo', '#rl-st'].forEach(id => { el.querySelector(id).onchange = desenhar; });
+    desenhar();
+  }
+
   U.registrar({
     id: 'rh', label: 'RH', icone: 'fa-id-badge', cor: 'c-rh',
     home() {
@@ -205,7 +239,7 @@
       const abas = [];
       if (pede) abas.push({ id: 'nova', rotulo: 'Nova solicitação', render: c => nova(c, () => ctl.abrir('min')) }, { id: 'min', rotulo: 'Minhas solicitações', render: minhas });
       if (assina) abas.push({ id: 'ass', rotulo: 'Para eu assinar', render: paraAssinar });
-      if (U.can('rh', 'editar')) abas.push({ id: 'aut', rotulo: 'Autorizações (gestores)', render: autorizar });
+      if (U.can('rh', 'editar')) abas.push({ id: 'aut', rotulo: 'Autorizações (gestores)', render: autorizar }, { id: 'rel', rotulo: 'Relatório do mês', render: relatorioMes });
       if (!abas.length) { el.innerHTML = '<div class="vazio">Nada disponível para o seu acesso no momento.</div>'; return; }
       ctl = U.abas(el, abas, !pede && U.can('rh', 'editar') ? 'aut' : undefined);
     },
