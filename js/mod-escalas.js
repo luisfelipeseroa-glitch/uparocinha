@@ -691,8 +691,9 @@
   const AUSENCIAS = ['FER', 'AFT', 'AT', 'LIC', 'FT', 'BH'];
   function diaDaEscala(c, data) {
     const d = +data.slice(8), wd = dow(+data.slice(0, 4), +data.slice(5, 7), d);
-    if (c.gerar === 'par') return d % 2 === 0;
-    if (c.gerar === 'impar') return d % 2 === 1;
+    // 12x36: alterna dia sim, dia não de forma contínua (não reinicia na virada do mês).
+    // Referência: quem é "par" trabalha nos dias pares de dezembro/2026 (02/12/2026).
+    if (c.gerar === 'par' || c.gerar === 'impar') { const n = corridos('2026-12-02', data) - 1, par = ((n % 2) + 2) % 2 === 0; return c.gerar === 'par' ? par : !par; }
     if (c.gerar === 'uteis') return wd > 0 && wd < 6;
     if (c.gerar === 'ciclo' && c.ancora && c.ciclo_dias) return (((corridos(c.ancora, data) - 1) % c.ciclo_dias) + c.ciclo_dias) % c.ciclo_dias === 0;
     return true;
