@@ -144,7 +144,7 @@
   });
 
   /* ---------- aba: por equipe ---------- */
-  const ordEquipe = nome => { const m = /^S(\d)$/.exec(nome || ''); return m ? +m[1] : (nome || '').startsWith('PAR') ? 20 : (nome || '').startsWith('ÍMPAR') ? 30 : nome === 'Diurno' ? 40 : nome === 'Noturno' ? 41 : 90; };
+  const ordEquipe = nome => { const m = /^S(\d)$/.exec(nome || ''); return m ? +m[1] : nome === 'SD' ? 20 : nome === 'SN' ? 21 : (nome || '').startsWith('PAR') ? 22 : (nome || '').startsWith('ÍMPAR') ? 30 : nome === 'Diurno' ? 40 : nome === 'Noturno' ? 41 : 90; };
   function legendaHtml() {
     return `<div class="esc-leg">${Object.values(S.cods).map(c => `<span style="background:${c.cor}"><b>${esc(c.codigo)}</b> ${esc(c.descricao)}</span>`).join('')}<span style="background:${COR_SUB.rpa}"><b>RPA</b> Cobertura por RPA</span><span style="background:${COR_SUB.extra}"><b>EXTRA</b> Cobertura por extra</span></div>`;
   }
@@ -908,7 +908,7 @@
       valores: c || { setor, ativo: true, vinculo: 'CLT' },
       campos: [{ n: 'nome', rotulo: 'Nome', obrig: true, max: 120, col: '1 / -1' }, { n: 'matricula', rotulo: 'Matrícula', max: 20 }, { n: 'registro', rotulo: 'Registro (COREN, CRF...)', max: 30 },
         { n: 'setor', rotulo: 'Setor', tipo: 'select', opcoes: SETORES, semVazio: true }, { n: 'cargo', rotulo: 'Cargo', obrig: true, max: 60, ajuda: cargos.length ? 'Usados neste setor: ' + cargos.join(', ') : '' },
-        { n: 'equipe', rotulo: 'Equipe (S1, PAR SD...)', max: 40 }, { n: 'regime', rotulo: 'Regime', max: 60 }, { n: 'vinculo', rotulo: 'Vínculo', tipo: 'select', opcoes: ['CLT', 'RPA', 'Extra'], semVazio: true },
+        { n: 'equipe', rotulo: 'Equipe (S1, SD, SN...)', max: 40 }, { n: 'regime', rotulo: 'Regime', max: 60 }, { n: 'vinculo', rotulo: 'Vínculo', tipo: 'select', opcoes: ['CLT', 'RPA', 'Extra'], semVazio: true },
         { n: 'ativo', rotulo: 'Ativo', tipo: 'checkbox' }, { n: 'vaga', rotulo: 'É uma vaga (posto sem titular)', tipo: 'checkbox' },
         { n: 'gerar', rotulo: 'Geração automática', tipo: 'select', opcoes: [['ciclo', 'A cada N dias'], ['par', 'Dias pares'], ['impar', 'Dias ímpares'], ['uteis', 'Segunda a sexta'], ['semana', 'Repetir a semana anterior']] },
         { n: 'codigo_padrao', rotulo: 'Código padrão', tipo: 'select', opcoes: Object.keys(S.cods) }, { n: 'ciclo_dias', rotulo: 'A cada quantos dias', tipo: 'number', min: 2, step: '1' }, { n: 'ancora', rotulo: 'Um dia em que trabalha', tipo: 'date' }],
