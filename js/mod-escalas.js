@@ -213,13 +213,30 @@
       const n = contar(r, iso(S.ano, S.mes, d)); return n === null ? '<td>–</td>' : `<td class="${n < r.minimo ? 'esc-bad' : 'esc-ok'}">${n}</td>`;
     }).join('')}<td></td></tr>`).join('');
     corpo.innerHTML = `<div class="barra" style="margin-bottom:8px">${setoresOk.map(s => `<button class="btn ${s[0] === S.setor ? 'btn-primary' : 'btn-ghost'}" data-setor="${s[0]}">${s[1]}</button>`).join('')}
-        <span class="espaco"></span>${S.editor ? '<button class="btn btn-primary" id="es-lote"><i class="fas fa-calendar-days"></i> Férias em lote</button>' : ''}<button class="btn btn-ghost" id="es-imp"><i class="fas fa-print"></i> Imprimir</button></div>
+        <span class="espaco"></span>${S.editor ? '<button class="btn btn-primary" id="es-lote"><i class="fas fa-calendar-days"></i> Férias em lote</button>' : ''}${S.editor || S.config ? '<button class="btn btn-ghost" id="es-exp"><i class="fas fa-file-excel"></i> Exportar colaboradores</button>' : ''}<button class="btn btn-ghost" id="es-imp"><i class="fas fa-print"></i> Imprimir</button></div>
       <div class="esc-wrap"><table class="esc-tab"><thead>${cab}</thead><tbody>${linhas}${cobL ? `<tr class="esc-eq"><td colspan="${dias + 2}">Cobertura do dia (vermelho = abaixo do mínimo)</td></tr>${cobL}` : ''}</tbody></table></div>
       ${S.editor ? '<div class="ajuda">Toque num dia para corrigir, cobrir com RPA / Extra ou trocar o nome. Quem cobre aparece logo abaixo de quem saiu. Fica registrado quem alterou e o motivo.</div>' : ''}${legendaHtml()}`;
     corpo.querySelectorAll('[data-setor]').forEach(b => b.onclick = () => { S.setor = b.dataset.setor; abaEquipe(corpo); });
     if (S.editor) corpo.querySelector('#es-lote').onclick = () => dlgLote();
     if (S.editor) corpo.querySelectorAll('.esc-cel').forEach(td => td.onclick = () => td.dataset.cob ? dlgCobrir(+td.dataset.cob, td.dataset.d, +td.dataset.sub) : dlgDia(+td.dataset.c, td.dataset.d));
+    if (S.editor || S.config) corpo.querySelector('#es-exp').onclick = () => exportarColaboradores();
     corpo.querySelector('#es-imp').onclick = () => imprimirSetor(S.setor, nomes, grupos, dd, regras);
+  }
+
+  /* ---------- exportar colaboradores: matrícula, nome e escala (todos os setores, mês que está na tela) ---------- */
+  function exportarColaboradores() {
+    if (!window.XLSX) { U.toast('Não foi possível carregar o gerador de Excel. Verifique a internet e recarregue a página.', 'erro'); return; }
+    const comLanc = new Set([...S.lan.values()].map(l => l.colaborador_id));
+    const pessoas = S.cols.filter(c => !c.vaga && (c.ativo || comLanc.has(c.id))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    const escala = c => [...new Set([c.regime, (c.equipe || '').replace(/^(PAR|ÍMPAR)\s+/, '')].filter(Boolean))].join(' · ');
+    const dd = [...Array(ndias(S.ano, S.mes))].map((_, i) => i + 1);
+    const lista = [['Matrícula', 'Nome', 'Escala'], ...pessoas.map(c => [String(c.matricula || ''), c.nome, escala(c)])];
+    const mes = [['Matrícula', 'Nome', ...dd.map(d => `${p2(d)}/${p2(S.mes)}`)], ...pessoas.map(c => [String(c.matricula || ''), c.nome, ...dd.map(d => { const l = lanDe(c.id, iso(S.ano, S.mes, d)); return l ? l.codigo : ''; })])];
+    const livro = XLSX.utils.book_new();
+    const aba = (dados, larguras, nome) => { const ws = XLSX.utils.aoa_to_sheet(dados); ws['!cols'] = larguras.map(wch => ({ wch })); XLSX.utils.book_append_sheet(livro, ws, nome); };
+    aba(lista, [12, 45, 18], 'Colaboradores');
+    aba(mes, [12, 45, ...dd.map(() => 6)], 'Dias do mês');
+    XLSX.writeFile(livro, `colaboradores_escala_${S.ano}-${p2(S.mes)}.xlsx`);
   }
 
   function imprimirSetor(setor, nomes, grupos, dd, regras) {
