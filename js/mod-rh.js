@@ -9,7 +9,7 @@
   const mesma = m => String(m || '').trim() !== '' && String(m).trim() === String(U.ctx.matricula || '').trim();
   const participa = r => r.criado_por === U.ctx.id || (r.tipo === 'troca' && mesma(r.segundo_matricula)) || (r.tipo === 'falta' && mesma((r.dados || {}).matriculaFalta));
   const ST = { aguardando_colega: ['Aguardando colega', 'amarelo'], pendente: ['Aguardando autorização', 'azul'], autorizada: ['Autorizada', 'verde'], recusada: ['Recusada', 'vermelho'], cancelada: ['Cancelada', ''] };
-  const TURNO_R = ['Dia (07h–19h)', 'Noite (19h–07h)'];
+  const TURNO_R = ['Dia (07h–19h)', 'Noite (19h–07h)', '24h (07h–07h)'];
   const CAMPOS_TIPO = {
     troca: [
       { n: 'dataOrigem', rotulo: 'Dia a ser trocado', tipo: 'date', obrig: true }, { n: 'turnoOrigem', rotulo: 'Turno do dia trocado', tipo: 'select', opcoes: TURNO_R, obrig: true },
