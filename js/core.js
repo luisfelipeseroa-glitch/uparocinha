@@ -328,6 +328,8 @@
     }
   };
 
+  const ESCALAS_RHDP = ['10344', '9930', '16664', '9985', '10122'];
+
   async function carregarContexto() {
     const r = await window.sb.rpc('meu_contexto');
     if (r.error || !r.data) return null;
@@ -335,6 +337,9 @@
     c.permissoes = new Set(c.permissoes || []);
     // Armários: quem enxerga é definido no banco (arm_acessos / liberação geral)
     try { const a = await window.sb.rpc('arm_meu_acesso'); if (a.data && a.data.acesso) c.permissoes.add('armarios:ver'); } catch (e) { /* módulo ainda não instalado */ }
+    // Escalas (RH/DP): botão só para estas matrículas (Luís, Michelle, Vânia, Dayse e Flávia)
+    if (ESCALAS_RHDP.includes(String(c.matricula).trim())) c.permissoes.add('escalas:ver');
+    else c.permissoes.delete('escalas:ver');
     return c;
   }
 
