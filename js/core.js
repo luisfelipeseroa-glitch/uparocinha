@@ -340,6 +340,9 @@
     // Escalas (RH/DP): botão só para estas matrículas (Luís, Michelle, Vânia, Dayse e Flávia)
     if (ESCALAS_RHDP.includes(String(c.matricula).trim())) c.permissoes.add('escalas:ver');
     else c.permissoes.delete('escalas:ver');
+    // Chat: as mesmas pessoas
+    if (ESCALAS_RHDP.includes(String(c.matricula).trim())) c.permissoes.add('chat:ver');
+    else c.permissoes.delete('chat:ver');
     return c;
   }
 
